@@ -149,3 +149,131 @@
     linear-gradient(to bottom, color-mix(in oklch, var(--primary) 8%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
 }
+
+/* ============================================================
+   Network simulator (Phase 2A)
+   ============================================================ */
+
+/* Cables between devices */
+.nl-edge {
+  stroke: var(--border);
+  stroke-width: 3px;
+}
+.nl-edge-active {
+  stroke: var(--primary);
+  stroke-width: 4px;
+}
+
+/* The glowing packet dot travelling along an active cable */
+.nl-packet-dot {
+  fill: var(--primary);
+  stroke: color-mix(in oklch, var(--primary) 55%, transparent);
+  stroke-width: 8px;
+  paint-order: stroke;
+}
+.nl-packet-halo {
+  fill: color-mix(in oklch, var(--primary) 25%, transparent);
+  filter: blur(4px);
+}
+
+/* Highlight rings around devices */
+.nl-node-send {
+  border-color: var(--primary);
+  box-shadow:
+    0 0 0 4px color-mix(in oklch, var(--primary) 25%, transparent),
+    0 10px 24px -12px color-mix(in oklch, var(--primary) 55%, transparent);
+}
+.nl-node-recv {
+  border-color: oklch(0.696 0.17 162.48);
+  box-shadow:
+    0 0 0 4px oklch(0.696 0.17 162.48 / 0.25),
+    0 10px 24px -12px oklch(0.696 0.17 162.48 / 0.55);
+}
+.nl-node-drop {
+  border-color: oklch(0.577 0.245 27.325);
+  box-shadow:
+    0 0 0 4px oklch(0.577 0.245 27.325 / 0.25),
+    0 10px 24px -12px oklch(0.577 0.245 27.325 / 0.55);
+}
+
+/* Flash when a header value changes from the previous step */
+.nl-flash {
+  animation: nl-flash-in 0.85s ease-out;
+}
+@keyframes nl-flash-in {
+  0% {
+    background-color: color-mix(in oklch, var(--primary) 30%, transparent);
+    transform: translateY(-3px);
+  }
+  100% {
+    background-color: transparent;
+    transform: translateY(0);
+  }
+}
+
+/* Narration sentence entrance */
+.nl-narration {
+  animation: nl-narration-in 0.35s ease-out;
+}
+@keyframes nl-narration-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nl-flash,
+  .nl-narration {
+    animation: none;
+  }
+}
+
+/* React Flow — theme the zoom controls */
+.react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card);
+}
+.react-flow__controls button {
+  width: 32px;
+  height: 32px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+}
+.react-flow__controls button:hover {
+  background: var(--muted);
+}
+.react-flow__controls button svg {
+  fill: currentColor;
+  width: 14px;
+  height: 14px;
+}
+.react-flow__controls button:first-child {
+  border-radius: 11px 11px 0 0;
+}
+.react-flow__controls button:last-child {
+  border-bottom: none;
+  border-radius: 0 0 11px 11px;
+}
+.react-flow__controls button:only-child {
+  border-radius: 11px;
+}
+
+/* Connection points on devices — small neutral dots */
+.react-flow__handle.nl-node-handle {
+  width: 10px;
+  height: 10px;
+  background: color-mix(in oklch, var(--muted-foreground) 75%, transparent);
+  border: 2px solid var(--card);
+}
+.react-flow__handle.nl-node-handle:hover {
+  background: var(--primary);
+}
