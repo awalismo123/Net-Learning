@@ -120,96 +120,456 @@ on conflict (id) do update set
 -- ---------- Labs ----------
 -- initial_topology_json EXACTLY matches the TypeScript `Topology` type
 -- (src/lib/simulator/types.ts): { devices: Device[], links: Link[] }.
-insert into public.labs (id, module_id, title, initial_topology_json, success_criteria, created_at)
+-- lab_type: 'guided' | 'sandbox' | 'challenge' (Phase 3B).
+insert into public.labs (
+  id, module_id, title, initial_topology_json, success_criteria, created_at,
+  lab_type, mission, target_source_id, target_destination_id, hints
+)
 values
 (
   '00000000-0000-4000-8000-000000000101',
   '00000000-0000-4000-8000-000000000001',
   'Lab 1: First Ping',
   '{
-    "devices": [
-      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0a" },
-      { "id": "switch-1", "kind": "switch", "name": "Switch", "mac": "02:00:00:00:00:10" },
-      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.1.20", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0b" }
-    ],
-    "links": [
-      { "id": "l-a-sw", "source": "pc-a", "target": "switch-1" },
-      { "id": "l-sw-b", "source": "switch-1", "target": "pc-b" }
-    ]
-  }'::jsonb,
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch",
+      "mac": "02:00:00:00:00:10"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "192.168.1.20",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l-a-sw",
+      "source": "pc-a",
+      "target": "switch-1"
+    },
+    {
+      "id": "l-sw-b",
+      "source": "switch-1",
+      "target": "pc-b"
+    }
+  ]
+}'::jsonb,
   'Watch the ARP request find PC-B''s address.
 Send the ping and see the reply come all the way back.',
-  '2026-12-09 14:20:00+00'
+  '2026-12-09 14:20:00+00',
+  'guided',
+  null,
+  null,
+  null,
+  '[]'::jsonb
 ),
 (
   '00000000-0000-4000-8000-000000000102',
   '00000000-0000-4000-8000-000000000004',
   'Lab 2: Cross the Router',
   '{
-    "devices": [
-      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "defaultGateway": "192.168.1.1", "mac": "02:00:00:00:00:0a" },
-      { "id": "switch-1", "kind": "switch", "name": "Switch 1", "mac": "02:00:00:00:00:10" },
-      { "id": "router-1", "kind": "router", "name": "Router 1", "ip": "192.168.1.1", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:01" },
-      { "id": "router-2", "kind": "router", "name": "Router 2", "ip": "192.168.2.1", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:02" },
-      { "id": "switch-2", "kind": "switch", "name": "Switch 2", "mac": "02:00:00:00:00:20" },
-      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.2.20", "subnetMask": "255.255.255.0", "defaultGateway": "192.168.2.1", "mac": "02:00:00:00:00:0b" }
-    ],
-    "links": [
-      { "id": "l1", "source": "pc-a", "target": "switch-1" },
-      { "id": "l2", "source": "switch-1", "target": "router-1" },
-      { "id": "l3", "source": "router-1", "target": "router-2" },
-      { "id": "l4", "source": "router-2", "target": "switch-2" },
-      { "id": "l5", "source": "switch-2", "target": "pc-b" }
-    ]
-  }'::jsonb,
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "defaultGateway": "192.168.1.1",
+      "mac": "02:00:00:00:00:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch 1",
+      "mac": "02:00:00:00:00:10"
+    },
+    {
+      "id": "router-1",
+      "kind": "router",
+      "name": "Router 1",
+      "ip": "192.168.1.1",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:01"
+    },
+    {
+      "id": "router-2",
+      "kind": "router",
+      "name": "Router 2",
+      "ip": "192.168.2.1",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:02"
+    },
+    {
+      "id": "switch-2",
+      "kind": "switch",
+      "name": "Switch 2",
+      "mac": "02:00:00:00:00:20"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "192.168.2.20",
+      "subnetMask": "255.255.255.0",
+      "defaultGateway": "192.168.2.1",
+      "mac": "02:00:00:00:00:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "source": "pc-a",
+      "target": "switch-1"
+    },
+    {
+      "id": "l2",
+      "source": "switch-1",
+      "target": "router-1"
+    },
+    {
+      "id": "l3",
+      "source": "router-1",
+      "target": "router-2"
+    },
+    {
+      "id": "l4",
+      "source": "router-2",
+      "target": "switch-2"
+    },
+    {
+      "id": "l5",
+      "source": "switch-2",
+      "target": "pc-b"
+    }
+  ]
+}'::jsonb,
   'Count how many times the MAC addresses change at the routers.
 Notice the IP addresses never change.',
-  '2026-12-09 14:21:00+00'
+  '2026-12-09 14:21:00+00',
+  'guided',
+  null,
+  null,
+  null,
+  '[]'::jsonb
 ),
 (
   '00000000-0000-4000-8000-000000000103',
   '00000000-0000-4000-8000-000000000003',
   'Lab 3: Find the Broken Cable',
   '{
-    "devices": [
-      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0a" },
-      { "id": "switch-1", "kind": "switch", "name": "Switch", "mac": "02:00:00:00:00:10" },
-      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.1.20", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0b" }
-    ],
-    "links": [
-      { "id": "l-a-sw", "source": "pc-a", "target": "switch-1" }
-    ]
-  }'::jsonb,
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch",
+      "mac": "02:00:00:00:00:10"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "192.168.1.20",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l-a-sw",
+      "source": "pc-a",
+      "target": "switch-1"
+    }
+  ]
+}'::jsonb,
   'Understand why the packet dropped',
-  '2026-12-09 14:22:00+00'
+  '2026-12-09 14:22:00+00',
+  'guided',
+  null,
+  null,
+  null,
+  '[]'::jsonb
 ),
 (
   '00000000-0000-4000-8000-000000000104',
   '00000000-0000-4000-8000-000000000003',
   'Free Build Sandbox',
   '{
-    "devices": [
-      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0a" },
-      { "id": "switch-1", "kind": "switch", "name": "Switch 1", "mac": "02:00:00:00:00:cc" },
-      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.1.20", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0b" }
-    ],
-    "links": [
-      { "id": "l-a", "source": "pc-a", "target": "switch-1" },
-      { "id": "l-b", "source": "switch-1", "target": "pc-b" }
-    ]
-  }'::jsonb,
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch 1",
+      "mac": "02:00:00:00:00:cc"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "192.168.1.20",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:00:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l-a",
+      "source": "pc-a",
+      "target": "switch-1"
+    },
+    {
+      "id": "l-b",
+      "source": "switch-1",
+      "target": "pc-b"
+    }
+  ]
+}'::jsonb,
   'Add at least 2 devices to the canvas.
 Connect them with a cable by dragging between handles.
 Open a device and set its IP address.
 Send a ping from one PC to another and read the narration.',
-  '2026-12-09 14:23:00+00'
+  '2026-12-09 14:23:00+00',
+  'sandbox',
+  null,
+  null,
+  null,
+  '[]'::jsonb
+),
+(
+  '00000000-0000-4000-8000-000000000301',
+  '00000000-0000-4000-8000-000000000002',
+  'Challenge 1: The Wrong IP',
+  '{
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:01:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch 1",
+      "mac": "02:00:00:00:01:10"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "10.0.0.20",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:01:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l-a",
+      "source": "pc-a",
+      "target": "switch-1"
+    },
+    {
+      "id": "l-b",
+      "source": "switch-1",
+      "target": "pc-b"
+    }
+  ]
+}'::jsonb,
+  'Make PC-A and PC-B talk to each other on the same network.',
+  '2026-12-09 14:30:00+00',
+  'challenge',
+  'PC-A can''t reach PC-B, even though they''re plugged into the same switch. Find what''s wrong and fix it so the ping works.',
+  'pc-a',
+  'pc-b',
+  '["Hint 1: Look at both IP addresses. Are they on the same network?", "Hint 2: Two computers on the same switch usually need IP addresses that start the same way (like 192.168.1.___).", "Hint 3: PC-B''s IP address is on the wrong network. Try changing it to 192.168.1.20."]'::jsonb
+),
+(
+  '00000000-0000-4000-8000-000000000302',
+  '00000000-0000-4000-8000-000000000004',
+  'Challenge 2: The Missing Gateway',
+  '{
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:02:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch 1",
+      "mac": "02:00:00:00:02:10"
+    },
+    {
+      "id": "router-1",
+      "kind": "router",
+      "name": "Router 1",
+      "ip": "192.168.1.1",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:02:01"
+    },
+    {
+      "id": "switch-2",
+      "kind": "switch",
+      "name": "Switch 2",
+      "mac": "02:00:00:00:02:20"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "192.168.2.20",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:02:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "source": "pc-a",
+      "target": "switch-1"
+    },
+    {
+      "id": "l2",
+      "source": "switch-1",
+      "target": "router-1"
+    },
+    {
+      "id": "l3",
+      "source": "router-1",
+      "target": "switch-2"
+    },
+    {
+      "id": "l4",
+      "source": "switch-2",
+      "target": "pc-b"
+    }
+  ]
+}'::jsonb,
+  'Give PC-A the router address it needs to reach another network.',
+  '2026-12-09 14:31:00+00',
+  'challenge',
+  'PC-A wants to ping PC-B, but they are on different networks. A router connects the networks — but PC-A doesn''t know how to reach it. Fix the settings so the ping gets through.',
+  'pc-a',
+  'pc-b',
+  '["Hint 1: PC-A and PC-B are on different networks. When that happens, PC-A needs a router to help.", "Hint 2: Open PC-A and look at the \"Default Gateway\" field. Is it empty?", "Hint 3: The router''s address on PC-A''s side is 192.168.1.1. Type that into PC-A''s Default Gateway."]'::jsonb
+),
+(
+  '00000000-0000-4000-8000-000000000303',
+  '00000000-0000-4000-8000-000000000004',
+  'Challenge 3: The Unplugged Cable',
+  '{
+  "devices": [
+    {
+      "id": "pc-a",
+      "kind": "pc",
+      "name": "PC-A",
+      "ip": "192.168.1.10",
+      "subnetMask": "255.255.255.0",
+      "defaultGateway": "192.168.1.1",
+      "mac": "02:00:00:00:03:0a"
+    },
+    {
+      "id": "switch-1",
+      "kind": "switch",
+      "name": "Switch 1",
+      "mac": "02:00:00:00:03:10"
+    },
+    {
+      "id": "router-1",
+      "kind": "router",
+      "name": "Router 1",
+      "ip": "192.168.1.1",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:03:01"
+    },
+    {
+      "id": "switch-2",
+      "kind": "switch",
+      "name": "Switch 2",
+      "mac": "02:00:00:00:03:20"
+    },
+    {
+      "id": "pc-b",
+      "kind": "pc",
+      "name": "PC-B",
+      "ip": "192.168.2.20",
+      "subnetMask": "255.255.255.0",
+      "mac": "02:00:00:00:03:0b"
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "source": "pc-a",
+      "target": "switch-1"
+    },
+    {
+      "id": "l3",
+      "source": "router-1",
+      "target": "switch-2"
+    },
+    {
+      "id": "l4",
+      "source": "switch-2",
+      "target": "pc-b"
+    }
+  ]
+}'::jsonb,
+  'Connect the missing cable so the ping can travel through the router.',
+  '2026-12-09 14:32:00+00',
+  'challenge',
+  'Everything looks set up correctly, but the ping still can''t get through. Something is missing between the devices. Find it and fix it.',
+  'pc-a',
+  'pc-b',
+  '["Hint 1: The IP addresses and gateway look right. What about the cables?", "Hint 2: Follow the path from PC-A to PC-B. Is there a gap anywhere?", "Hint 3: The switch on PC-A''s side is not connected to the router. Drag a cable from Switch 1 to Router 1 to connect them."]'::jsonb
 )
 on conflict (id) do update set
   module_id = excluded.module_id,
   title = excluded.title,
   initial_topology_json = excluded.initial_topology_json,
   success_criteria = excluded.success_criteria,
-  created_at = excluded.created_at;
+  created_at = excluded.created_at,
+  lab_type = excluded.lab_type,
+  mission = excluded.mission,
+  target_source_id = excluded.target_source_id,
+  target_destination_id = excluded.target_destination_id,
+  hints = excluded.hints;
 
 -- ---------- Glossary ----------
 insert into public.glossary_terms (id, term, definition, example, order_index)

@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { DeviceConfigSheet } from "@/components/simulator/DeviceConfigSheet";
+import {
+  MissionControl,
+  type ChallengeResult,
+} from "@/components/simulator/MissionControl";
 import { NarrationBar } from "@/components/simulator/NarrationBar";
 import { NetworkCanvas } from "@/components/simulator/NetworkCanvas";
 import { PacketInspector } from "@/components/simulator/PacketInspector";
@@ -15,6 +19,15 @@ import type { Device, Topology } from "@/lib/simulator/types";
 /** Length of one narration step at 1× speed, in milliseconds. */
 const BASE_STEP_MS = 2600;
 
+export interface SimulatorChallenge {
+  mission: string;
+  hints: string[];
+  targetSourceId: string;
+  targetDestinationId: string;
+  /** Called once when the learner fixes the network. */
+  onSolved?: () => void | Promise<void>;
+}
+
 export interface SimulatorLabProps {
   topology: Topology;
   sourceId: string;
@@ -23,6 +36,8 @@ export interface SimulatorLabProps {
   editable?: boolean;
   /** Fires once each time the ping finishes (final step = ICMP reply). */
   onSimulationComplete?: () => void;
+  /** Phase 3B: "Break & Fix" challenge mode. Implies editable + locked targets. */
+  challenge?: SimulatorChallenge;
 }
 
 /**
@@ -31,6 +46,9 @@ export interface SimulatorLabProps {
  * handles playback state. In sandbox mode (`editable`) the learner's
  * topology is the source of truth: every device, cable, and IP edit feeds
  * straight into the next ping, and clicking a device opens its config sheet.
+ *
+ * In challenge mode, a Mission Control panel sits above the workbench and
+ * "Test My Fix!" evaluates the current topology against the target ping.
  */
 export function SimulatorLab({
   topology,
@@ -38,10 +56,14 @@ export function SimulatorLab({
   destinationId,
   editable = false,
   onSimulationComplete,
+  challenge,
 }: SimulatorLabProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+
+  const isEditable = editable || !!challenge;
+  const lockEndpoints = !!challenge;
 
   // ---- Sandbox state (Phase 3A) ----
   const [sandboxTopology, setSandboxTopology] = useState<Topology>(topology);
@@ -49,24 +71,35 @@ export function SimulatorLab({
   const [sandboxDestination, setSandboxDestination] = useState(destinationId);
   const [configDeviceId, setConfigDeviceId] = useState<string | null>(null);
 
-  const activeTopology = editable ? sandboxTopology : topology;
+  // ---- Challenge state (Phase 3B) ----
+  const [hintsRevealed, setHintsRevealed] = useState(0);
+  const [challengeResult, setChallengeResult] = useState<ChallengeResult>({
+    status: "idle",
+  });
+  const solvedRef = useRef(false);
+
+  const activeTopology = isEditable ? sandboxTopology : topology;
 
   // Ping endpoints in the sandbox: always point at real, different PCs.
   const pcs = useMemo(
     () => activeTopology.devices.filter((d) => d.kind === "pc"),
     [activeTopology]
   );
-  const effectiveSource = editable
-    ? pcs.some((p) => p.id === sandboxSource)
-      ? sandboxSource
-      : (pcs[0]?.id ?? "")
-    : sourceId;
-  const effectiveDestination = editable
-    ? pcs.some((p) => p.id === sandboxDestination) &&
-      sandboxDestination !== effectiveSource
-      ? sandboxDestination
-      : (pcs.find((p) => p.id !== effectiveSource)?.id ?? "")
-    : destinationId;
+  const effectiveSource = lockEndpoints
+    ? (challenge?.targetSourceId ?? sourceId)
+    : isEditable
+      ? pcs.some((p) => p.id === sandboxSource)
+        ? sandboxSource
+        : (pcs[0]?.id ?? "")
+      : sourceId;
+  const effectiveDestination = lockEndpoints
+    ? (challenge?.targetDestinationId ?? destinationId)
+    : isEditable
+      ? pcs.some((p) => p.id === sandboxDestination) &&
+        sandboxDestination !== effectiveSource
+        ? sandboxDestination
+        : (pcs.find((p) => p.id !== effectiveSource)?.id ?? "")
+      : destinationId;
 
   const steps = useMemo(
     () => simulate(activeTopology, effectiveSource, effectiveDestination),
@@ -77,6 +110,7 @@ export function SimulatorLab({
   const current = steps[currentIndex];
 
   // Celebrate — once per finished run — when the ping makes it home.
+  // Suppressed in challenge mode (Mission Control owns the celebration).
   const finishedRunRef = useRef<typeof steps | null>(null);
 
   useEffect(() => {
@@ -89,11 +123,14 @@ export function SimulatorLab({
       return;
     }
     finishedRunRef.current = steps;
-    toast.success("Simulation Complete!", {
-      description: "The ping reached its destination and came all the way back.",
-    });
+    if (!challenge) {
+      toast.success("Simulation Complete!", {
+        description:
+          "The ping reached its destination and came all the way back.",
+      });
+    }
     onSimulationComplete?.();
-  }, [currentIndex, totalSteps, steps, onSimulationComplete]);
+  }, [currentIndex, totalSteps, steps, onSimulationComplete, challenge]);
 
   const frame = useMemo(
     () =>
@@ -127,6 +164,7 @@ export function SimulatorLab({
     setSandboxTopology(next);
     setStepIndex(0);
     setPlaying(false);
+    setChallengeResult({ status: "idle" });
   }, []);
 
   /** Restore the lab's original starting topology (sandbox). */
@@ -136,6 +174,9 @@ export function SimulatorLab({
     setSandboxDestination(destinationId);
     setStepIndex(0);
     setPlaying(false);
+    setChallengeResult({ status: "idle" });
+    setHintsRevealed(0);
+    solvedRef.current = false;
   }, [topology, sourceId, destinationId]);
 
   /** Config-sheet edits apply to the Topology immediately. */
@@ -146,10 +187,11 @@ export function SimulatorLab({
     }));
     setStepIndex(0);
     setPlaying(false);
+    setChallengeResult({ status: "idle" });
   }, []);
 
   // Derived (not stored): closes itself if the device is deleted.
-  const configDevice = editable
+  const configDevice = isEditable
     ? (activeTopology.devices.find((d) => d.id === configDeviceId) ?? null)
     : null;
 
@@ -198,6 +240,52 @@ export function SimulatorLab({
     setSpeed(next);
   }, []);
 
+  // ---- Challenge evaluation (Phase 3B) ----
+
+  const handleTestFix = useCallback(() => {
+    if (!challenge) return;
+    const last = steps[steps.length - 1];
+
+    // Jump the playback to the end so the narration shows the outcome.
+    setPlaying(false);
+    setStepIndex(Math.max(0, steps.length - 1));
+
+    if (last?.kind === "icmp-reply") {
+      const dstName =
+        activeTopology.devices.find((d) => d.id === challenge.targetDestinationId)
+          ?.name ?? "the other computer";
+      const srcName =
+        activeTopology.devices.find((d) => d.id === challenge.targetSourceId)
+          ?.name ?? "the first computer";
+      setChallengeResult({
+        status: "success",
+        message: `The ping went all the way from ${srcName} to ${dstName} and back. Everything is connected and the addresses are set up right.`,
+      });
+      toast.success("🎉 Network Fixed!", {
+        description:
+          "You successfully routed the packet. The ping made it there and back.",
+      });
+      if (!solvedRef.current) {
+        solvedRef.current = true;
+        void challenge.onSolved?.();
+      }
+    } else {
+      const dropDeviceId = last?.fromDeviceId ?? challenge.targetSourceId;
+      const dropName =
+        activeTopology.devices.find((d) => d.id === dropDeviceId)?.name ??
+        "a device";
+      setChallengeResult({
+        status: "failure",
+        message: `The packet dropped at ${dropName}. Read the narration below to see why, or try a hint.`,
+        dropAt: dropName,
+      });
+    }
+  }, [challenge, steps, activeTopology]);
+
+  const handleShowHint = useCallback(() => {
+    setHintsRevealed((n) => Math.min(n + 1, challenge?.hints.length ?? 0));
+  }, [challenge?.hints.length]);
+
   if (!current || !frame) {
     return null;
   }
@@ -205,50 +293,65 @@ export function SimulatorLab({
   return (
     <section
       aria-label="Network simulation"
-      className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_auto_auto]"
+      className="flex flex-col gap-4"
     >
-      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-        <NetworkCanvas
-          topology={activeTopology}
-          editable={editable}
-          onTopologyChange={editable ? commitTopology : undefined}
-          onResetTopology={editable ? handleResetTopology : undefined}
-          onNodeClick={editable ? (d) => setConfigDeviceId(d.id) : undefined}
-          activeEdges={frame.activeEdges}
-          senderId={frame.senderId}
-          receiverId={frame.receiverId}
-          drop={frame.drop}
-          animKey={current.stepNumber}
-          durationSec={BASE_STEP_MS / 1000 / speed}
+      {challenge && (
+        <MissionControl
+          mission={challenge.mission}
+          hints={challenge.hints}
+          hintsRevealed={hintsRevealed}
+          onShowHint={handleShowHint}
+          onTestFix={handleTestFix}
+          onResetChallenge={handleResetTopology}
+          result={challengeResult}
         />
-      </div>
+      )}
 
-      <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-        <PacketInspector step={current} />
-      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[auto_auto_auto]">
+        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <NetworkCanvas
+            topology={activeTopology}
+            editable={isEditable}
+            onTopologyChange={isEditable ? commitTopology : undefined}
+            onResetTopology={isEditable ? handleResetTopology : undefined}
+            onNodeClick={isEditable ? (d) => setConfigDeviceId(d.id) : undefined}
+            activeEdges={frame.activeEdges}
+            senderId={frame.senderId}
+            receiverId={frame.receiverId}
+            drop={frame.drop}
+            animKey={current.stepNumber}
+            durationSec={BASE_STEP_MS / 1000 / speed}
+          />
+        </div>
 
-      <div className="lg:col-start-1 lg:row-start-2">
-        <NarrationBar step={current} totalSteps={totalSteps} />
-      </div>
+        <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <PacketInspector step={current} />
+        </div>
 
-      <div className="lg:col-start-1 lg:row-start-3">
-        <PacketPlayer
-          stepIndex={currentIndex}
-          totalSteps={totalSteps}
-          isPlaying={isPlaying}
-          speed={speed}
-          onPlayPause={handlePlayPause}
-          onStepForward={handleStepForward}
-          onStepBack={handleStepBack}
-          onReset={handleReset}
-          onSpeedChange={handleSpeedChange}
-          editable={editable}
-          pcs={pcs.map((p) => ({ id: p.id, name: p.name }))}
-          sourceId={effectiveSource}
-          destinationId={effectiveDestination}
-          onSourceChange={handleSourceChange}
-          onDestinationChange={handleDestinationChange}
-        />
+        <div className="lg:col-start-1 lg:row-start-2">
+          <NarrationBar step={current} totalSteps={totalSteps} />
+        </div>
+
+        <div className="lg:col-start-1 lg:row-start-3">
+          <PacketPlayer
+            stepIndex={currentIndex}
+            totalSteps={totalSteps}
+            isPlaying={isPlaying}
+            speed={speed}
+            onPlayPause={handlePlayPause}
+            onStepForward={handleStepForward}
+            onStepBack={handleStepBack}
+            onReset={handleReset}
+            onSpeedChange={handleSpeedChange}
+            editable={isEditable}
+            showEndpoints={isEditable && !lockEndpoints}
+            pcs={pcs.map((p) => ({ id: p.id, name: p.name }))}
+            sourceId={effectiveSource}
+            destinationId={effectiveDestination}
+            onSourceChange={handleSourceChange}
+            onDestinationChange={handleDestinationChange}
+          />
+        </div>
       </div>
 
       <DeviceConfigSheet

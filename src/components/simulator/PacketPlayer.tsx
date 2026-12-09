@@ -19,8 +19,10 @@ export interface PacketPlayerProps {
   onStepBack: () => void;
   onReset: () => void;
   onSpeedChange: (speed: number) => void;
-  /** Sandbox mode: show the From / To ping selectors. */
+  /** Sandbox mode: affects button gating and endpoint picker default. */
   editable?: boolean;
+  /** Show the From / To ping selectors. Defaults to `editable`. */
+  showEndpoints?: boolean;
   /** PCs available to ping from/to (sandbox). */
   pcs?: { id: string; name: string }[];
   sourceId?: string;
@@ -46,12 +48,14 @@ export function PacketPlayer({
   onReset,
   onSpeedChange,
   editable = false,
+  showEndpoints,
   pcs = [],
   sourceId,
   destinationId,
   onSourceChange,
   onDestinationChange,
 }: PacketPlayerProps) {
+  const showEndpointPicker = showEndpoints ?? editable;
   const atStart = stepIndex <= 0;
   const atEnd = stepIndex >= totalSteps - 1;
 
@@ -79,7 +83,7 @@ export function PacketPlayer({
       className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-sm"
       onKeyDown={handleKeyDown}
     >
-      {editable && (
+      {showEndpointPicker && (
         <div
           role="group"
           aria-label="Ping from and to"
