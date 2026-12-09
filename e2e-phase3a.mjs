@@ -581,8 +581,8 @@ try {
   check("two cables connect the rebuilt network", (await edgeCount(sandbox)) === 2, String(await edgeCount(sandbox)));
 
   // Fresh PCs have no IPs → ping must drop with an explanation.
-  const pingBtn = await sandbox.evaluateHandle(() =>
-    [...document.querySelectorAll("section[aria-label='Network simulation'] button")].find(
+  const pingBtn = await sandbox.evaluateHandle((el) =>
+    [...el.querySelectorAll("button")].find(
       (b) => (b.textContent || "").includes("Send Ping")
     )
   );

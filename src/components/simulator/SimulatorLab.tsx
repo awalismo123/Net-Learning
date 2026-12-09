@@ -129,6 +129,15 @@ export function SimulatorLab({
     setPlaying(false);
   }, []);
 
+  /** Restore the lab's original starting topology (sandbox). */
+  const handleResetTopology = useCallback(() => {
+    setSandboxTopology(topology);
+    setSandboxSource(sourceId);
+    setSandboxDestination(destinationId);
+    setStepIndex(0);
+    setPlaying(false);
+  }, [topology, sourceId, destinationId]);
+
   /** Config-sheet edits apply to the Topology immediately. */
   const handleDeviceChange = useCallback((next: Device) => {
     setSandboxTopology((prev) => ({
@@ -203,6 +212,7 @@ export function SimulatorLab({
           topology={activeTopology}
           editable={editable}
           onTopologyChange={editable ? commitTopology : undefined}
+          onResetTopology={editable ? handleResetTopology : undefined}
           onNodeClick={editable ? (d) => setConfigDeviceId(d.id) : undefined}
           activeEdges={frame.activeEdges}
           senderId={frame.senderId}

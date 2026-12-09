@@ -5,6 +5,7 @@ import { SimulatorLab } from "@/components/simulator/SimulatorLab";
 import {
   crossSubnetTopology,
   sameSubnetTopology,
+  sandboxStarterTopology,
 } from "@/lib/simulator/topologies";
 
 export const metadata: Metadata = {
@@ -63,6 +64,23 @@ export default function SimulatorPage() {
               topology={crossSubnetTopology}
               sourceId="pc-a"
               destinationId="pc-b"
+            />
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <div>
+              <h2 className="text-lg font-semibold">Free Build Sandbox</h2>
+              <p className="text-sm text-muted-foreground">
+                Build your own network. Drag devices from the toolbox, connect
+                them with cables, set IP addresses, and send a ping. If it
+                breaks, the narration tells you why.
+              </p>
+            </div>
+            <SimulatorLab
+              topology={sandboxStarterTopology}
+              sourceId="pc-a"
+              destinationId="pc-b"
+              editable
             />
           </div>
         </div>

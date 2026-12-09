@@ -70,7 +70,7 @@ export function DeviceConfigSheet({
         {device && (
           <>
             <SheetHeader>
-              <SheetTitle>Configure {device.name}</SheetTitle>
+              <SheetTitle>Configure {device.name || "device"}</SheetTitle>
               <SheetDescription>
                 {device.kind === "switch"
                   ? "Switches forward frames by MAC address — no IP needed here. Give it a name and you are done."

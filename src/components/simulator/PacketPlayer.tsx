@@ -120,11 +120,17 @@ export function PacketPlayer({
               onChange={(e) => onDestinationChange?.(e.target.value)}
             >
               {pcs.length === 0 && <option value="">No computers yet</option>}
-              {pcs.map((pc) => (
-                <option key={pc.id} value={pc.id}>
-                  {pc.name}
+              {pcs.length === 1 && (
+                <option value="" disabled>
+                  Add one more computer
                 </option>
-              ))}
+              )}
+              {pcs.length > 1 &&
+                pcs.map((pc) => (
+                  <option key={pc.id} value={pc.id}>
+                    {pc.name}
+                  </option>
+                ))}
             </select>
           </div>
         </div>
@@ -137,7 +143,7 @@ export function PacketPlayer({
       >
         <Button
           onClick={onPlayPause}
-          disabled={totalSteps === 0}
+          disabled={totalSteps === 0 || (editable && pcs.length < 2)}
           className="min-w-[128px]"
         >
           {isPlaying ? (

@@ -93,7 +93,11 @@ export function DeviceNode({
         </span>
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold leading-tight">
-            {device.name}
+            {device.name || (
+              <span className="font-normal italic text-muted-foreground">
+                Unnamed
+              </span>
+            )}
           </p>
           <p className="text-[11px] text-muted-foreground">{style.label}</p>
         </div>
