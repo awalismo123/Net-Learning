@@ -17,7 +17,13 @@ import {
   type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Monitor, Router as RouterIcon, Trash2, Waypoints } from "lucide-react";
+import {
+  Monitor,
+  RotateCcw,
+  Router as RouterIcon,
+  Trash2,
+  Waypoints,
+} from "lucide-react";
 
 import {
   DeviceNode,
@@ -151,6 +157,8 @@ export interface NetworkCanvasProps {
   editable?: boolean;
   /** Sandbox edits: add/remove devices and cables. */
   onTopologyChange?: (next: Topology) => void;
+  /** Sandbox: restore the lab's original starting topology. */
+  onResetTopology?: () => void;
   /** Sandbox: clicking a device opens its configuration sheet. */
   onNodeClick?: (device: Device) => void;
   /** Cables that glow for the current step. */
@@ -175,6 +183,7 @@ export function NetworkCanvas({
   topology,
   editable = false,
   onTopologyChange,
+  onResetTopology,
   onNodeClick,
   activeEdges,
   senderId,
@@ -556,6 +565,18 @@ export function NetworkCanvas({
                     {item.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  aria-label="Reset to starter"
+                  title="Reset to the starting network"
+                  className="nl-tool-item flex flex-col items-center gap-1 rounded-lg border bg-background px-2.5 py-2 text-[11px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={onResetTopology}
+                >
+                  <span className="flex size-7 items-center justify-center rounded-md bg-muted">
+                    <RotateCcw className="size-4" aria-hidden />
+                  </span>
+                  Reset
+                </button>
                 <button
                   type="button"
                   aria-label="Clear Canvas"

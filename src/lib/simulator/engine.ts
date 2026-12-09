@@ -26,10 +26,12 @@ type StepDraft = Omit<SimulationStep, "stepNumber">;
 /* ------------------------------------------------------------------ */
 
 function parseIpv4(ip: string): number | null {
-  const parts = ip.split(".");
+  const parts = ip.trim().split(".");
   if (parts.length !== 4) return null;
   let value = 0;
   for (const part of parts) {
+    // Reject empty/whitespace-only octets and non-digit junk like "1e2".
+    if (!/^\d+$/.test(part.trim())) return null;
     const n = Number(part);
     if (!Number.isInteger(n) || n < 0 || n > 255) return null;
     value = (value << 8) | n;
@@ -37,16 +39,47 @@ function parseIpv4(ip: string): number | null {
   return value >>> 0;
 }
 
+function isValidIpv4(ip: string | undefined): boolean {
+  return !!ip && parseIpv4(ip) !== null;
+}
+
+function isValidMask(mask: string | undefined): boolean {
+  if (!mask) return false;
+  const m = parseIpv4(mask);
+  if (m === null) return false;
+  // A real subnet mask is a run of 1-bits followed by 0-bits (or all zeros).
+  // Accept the common cases; reject nonsense like 255.0.255.0.
+  const inverted = (~m) >>> 0;
+  // inverted must be 0 ( /32 ) or of the form 000..011..1 (contiguous)
+  return inverted === 0 || (inverted & (inverted + 1)) === 0;
+}
+
 /** Do these two devices sit on the same IP network? */
 function sameSubnet(a: Device, b: Device): boolean {
-  if (!a.ip || !b.ip || !a.subnetMask || !b.subnetMask) return false;
-  const ipA = parseIpv4(a.ip);
-  const ipB = parseIpv4(b.ip);
-  const maskA = parseIpv4(a.subnetMask);
-  const maskB = parseIpv4(b.subnetMask);
+  const aIp = a.ip?.trim();
+  const bIp = b.ip?.trim();
+  const aMask = a.subnetMask?.trim();
+  const bMask = b.subnetMask?.trim();
+  if (!aIp || !bIp || !aMask || !bMask) return false;
+  const ipA = parseIpv4(aIp);
+  const ipB = parseIpv4(bIp);
+  const maskA = parseIpv4(aMask);
+  const maskB = parseIpv4(bMask);
   if (ipA === null || ipB === null || maskA === null || maskB === null) return false;
   if (maskA !== maskB) return false;
   return (ipA & maskA) >>> 0 === (ipB & maskB) >>> 0;
+}
+
+/** Is `ip` inside the network defined by `hostIp/mask`? */
+function inSameNetwork(ip: string, host: Device): boolean {
+  const hostIp = host.ip?.trim();
+  const hostMask = host.subnetMask?.trim();
+  if (!ip || !hostIp || !hostMask) return false;
+  const ipN = parseIpv4(ip);
+  const hostN = parseIpv4(hostIp);
+  const maskN = parseIpv4(hostMask);
+  if (ipN === null || hostN === null || maskN === null) return false;
+  return (ipN & maskN) >>> 0 === (hostN & maskN) >>> 0;
 }
 
 function buildAdjacency(
@@ -165,17 +198,27 @@ export function simulate(
 
   /* ---- guard rails ------------------------------------------------ */
   if (!src || !dst) {
+    const message =
+      !src && !dst
+        ? "Add two computers to the canvas, then choose which one sends the ping and which one receives it."
+        : !src
+          ? "Pick a computer to send the ping from."
+          : "Pick a computer to send the ping to.";
     drop(
       sourceId,
       destinationId,
-      "The ping is dropped because one of the devices is not part of this network.",
+      message,
       { srcIp: "", dstIp: "" },
       { srcMac: "", dstMac: "" }
     );
     return number(drafts);
   }
 
-  const baseIp = { srcIp: src.ip ?? "", dstIp: dst.ip ?? "" };
+  const srcIp = src.ip?.trim() ?? "";
+  const dstIp = dst.ip?.trim() ?? "";
+  const srcMask = src.subnetMask?.trim() ?? "";
+  const dstMask = dst.subnetMask?.trim() ?? "";
+  const baseIp = { srcIp, dstIp };
   const baseMac = { srcMac: src.mac, dstMac: dst.mac };
 
   if (src.id === dst.id) {
@@ -189,7 +232,7 @@ export function simulate(
     return number(drafts);
   }
 
-  if (!src.ip) {
+  if (!srcIp) {
     drop(
       src.id,
       dst.id,
@@ -200,11 +243,88 @@ export function simulate(
     return number(drafts);
   }
 
-  if (!dst.ip) {
+  if (!isValidIpv4(srcIp)) {
+    drop(
+      src.id,
+      dst.id,
+      `${src.name}'s IP address "${srcIp}" doesn't look right. An IP address should be four numbers separated by dots, like 192.168.1.10.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!dstIp) {
     drop(
       src.id,
       dst.id,
       `${dst.name} has no IP address, so you cannot ping it.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!isValidIpv4(dstIp)) {
+    drop(
+      src.id,
+      dst.id,
+      `${dst.name}'s IP address "${dstIp}" doesn't look right. An IP address should be four numbers separated by dots, like 192.168.1.20.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!srcMask) {
+    drop(
+      src.id,
+      dst.id,
+      `${src.name} has no subnet mask, so it can't tell which network it is on.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!isValidMask(srcMask)) {
+    drop(
+      src.id,
+      dst.id,
+      `${src.name}'s subnet mask "${srcMask}" doesn't look right. A common subnet mask is 255.255.255.0.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!dstMask) {
+    drop(
+      src.id,
+      dst.id,
+      `${dst.name} has no subnet mask, so ${src.name} can't tell if they are on the same network.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!isValidMask(dstMask)) {
+    drop(
+      src.id,
+      dst.id,
+      `${dst.name}'s subnet mask "${dstMask}" doesn't look right. A common subnet mask is 255.255.255.0.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (srcIp === dstIp) {
+    drop(
+      src.id,
+      dst.id,
+      `${src.name} and ${dst.name} both have the same IP address (${srcIp}). Every device needs its own IP address, so the ping can't be delivered.`,
       baseIp,
       baseMac
     );
@@ -293,7 +413,7 @@ export function simulate(
         src.id,
         dst.id,
         `The ping is dropped because there is no cable path from ${src.name} to ${dst.name}.`,
-        { srcIp: src.ip, dstIp: dst.ip },
+        baseIp,
         baseMac
       );
       return number(drafts);
@@ -306,8 +426,8 @@ export function simulate(
       toDeviceId: dst.id,
       broadcast: true,
       ethernet: { srcMac: src.mac, dstMac: BROADCAST_MAC },
-      ip: { srcIp: src.ip, dstIp: dst.ip },
-      narration: `${src.name} doesn't know ${dst.name}'s hardware address yet, so it shouts to EVERY device: "Who has ${dst.ip}?"`,
+      ip: baseIp,
+      narration: `${src.name} doesn't know ${dst.name}'s hardware address yet, so it shouts to EVERY device: "Who has ${dstIp}?"`,
     });
 
     // 2) ARP Reply — only the right device answers, straight back.
@@ -315,7 +435,7 @@ export function simulate(
     emitUnicast(
       "arp-reply",
       replyPath,
-      { srcIp: dst.ip, dstIp: src.ip },
+      { srcIp: dstIp, dstIp: srcIp },
       ({ u, v, isFirst }) => {
         if (isFirst) {
           return `${dst.name} answers back: "That's me — my hardware address is ${dst.mac}."`;
@@ -331,7 +451,7 @@ export function simulate(
     emitUnicast(
       "icmp-request",
       path,
-      { srcIp: src.ip, dstIp: dst.ip },
+      baseIp,
       routeNarration("icmp-request", path)
     );
 
@@ -339,7 +459,7 @@ export function simulate(
     emitUnicast(
       "icmp-reply",
       replyPath,
-      { srcIp: dst.ip, dstIp: src.ip },
+      { srcIp: dstIp, dstIp: srcIp },
       routeNarration("icmp-reply", replyPath)
     );
 
@@ -347,28 +467,64 @@ export function simulate(
   }
 
   /* ================= CASE 2: DIFFERENT SUBNET ===================== */
-  if (!src.defaultGateway) {
+  if (srcMask !== dstMask) {
     drop(
       src.id,
       dst.id,
-      `The ping is dropped because ${src.name} has no router configured to reach ${dst.ip}.`,
-      { srcIp: src.ip, dstIp: dst.ip },
+      `${src.name} and ${dst.name} have different subnet masks (${srcMask} and ${dstMask}). Make both masks the same, like 255.255.255.0, so they can compare networks.`,
+      baseIp,
       baseMac
     );
     return number(drafts);
   }
 
-  const gateway = topology.devices.find((d) => d.ip === src.defaultGateway);
-  if (!gateway || !gateway.ip) {
+  const gwIp = src.defaultGateway?.trim() ?? "";
+  if (!gwIp) {
     drop(
       src.id,
       dst.id,
-      `The ping is dropped because ${src.name}'s router ${src.defaultGateway} is not part of this network.`,
-      { srcIp: src.ip, dstIp: dst.ip },
+      `The ping is dropped because ${src.name} has no router configured to reach ${dstIp}.`,
+      baseIp,
       baseMac
     );
     return number(drafts);
   }
+
+  if (!isValidIpv4(gwIp)) {
+    drop(
+      src.id,
+      dst.id,
+      `${src.name}'s default gateway "${gwIp}" doesn't look right. It should be an IP address like 192.168.1.1.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  if (!inSameNetwork(gwIp, src)) {
+    drop(
+      src.id,
+      dst.id,
+      `${src.name}'s default gateway ${gwIp} is on a different network than ${src.name} (${srcIp}). The gateway must be on the same local network.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  const gateway = topology.devices.find((d) => d.ip?.trim() === gwIp);
+  if (!gateway || !gateway.ip) {
+    drop(
+      src.id,
+      dst.id,
+      `The ping is dropped because ${src.name}'s router ${gwIp} is not part of this network.`,
+      baseIp,
+      baseMac
+    );
+    return number(drafts);
+  }
+
+  const gatewayIp = gateway.ip.trim();
 
   const pathToGateway = findPath(topology, src.id, gateway.id);
   if (!pathToGateway || pathToGateway.length < 2) {
@@ -376,7 +532,7 @@ export function simulate(
       src.id,
       gateway.id,
       `The ping is dropped because ${src.name} cannot reach its router ${gateway.name} over any cable.`,
-      { srcIp: src.ip, dstIp: gateway.ip },
+      { srcIp: srcIp, dstIp: gatewayIp },
       baseMac
     );
     return number(drafts);
@@ -392,7 +548,7 @@ export function simulate(
         gateway.id,
         dst.id,
         `The ping is dropped because ${gateway.name} doesn't know any path to ${dst.name}.`,
-        { srcIp: src.ip, dstIp: dst.ip },
+        baseIp,
         { srcMac: gateway.mac, dstMac: dst.mac }
       );
       return number(drafts);
@@ -407,15 +563,15 @@ export function simulate(
     toDeviceId: gateway.id,
     broadcast: true,
     ethernet: { srcMac: src.mac, dstMac: BROADCAST_MAC },
-    ip: { srcIp: src.ip, dstIp: gateway.ip },
-    narration: gatewayArpNarration(src, gateway.ip),
+    ip: { srcIp: srcIp, dstIp: gatewayIp },
+    narration: gatewayArpNarration(src, gatewayIp),
   });
 
   // 2) ARP Reply from the gateway.
   emitUnicast(
     "arp-reply",
     [...pathToGateway].reverse(),
-    { srcIp: gateway.ip, dstIp: src.ip },
+    { srcIp: gatewayIp, dstIp: srcIp },
     ({ u, v, isFirst }) => {
       if (isFirst) {
         return `${gateway.name} answers back: "That's me — my hardware address is ${gateway.mac}."`;
@@ -431,7 +587,7 @@ export function simulate(
   emitUnicast(
     "icmp-request",
     route,
-    { srcIp: src.ip, dstIp: dst.ip },
+    baseIp,
     routeNarration("icmp-request", route)
   );
 
@@ -439,7 +595,7 @@ export function simulate(
   emitUnicast(
     "icmp-reply",
     [...route].reverse(),
-    { srcIp: dst.ip, dstIp: src.ip },
+    { srcIp: dstIp, dstIp: srcIp },
     routeNarration("icmp-reply", [...route].reverse())
   );
 
