@@ -1,29 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   Compass,
   FlaskConical,
   HelpCircle,
+  Loader2,
   Play,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   fetchLabs,
   fetchModule,
   fetchModules,
   fetchMyProgress,
+  saveModuleProgress,
 } from "@/lib/api";
 import { CompleteToggle } from "@/components/complete-toggle";
 import { VisualPlaceholder } from "@/components/visual-placeholder";
 import { FadeIn } from "@/components/motion";
+import { LessonSimulator } from "@/components/simulator/LessonSimulator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DIFFICULTY_LABEL, type Lab, type Module, type UserProgress } from "@/lib/types";
+import {
+  derivePingEndpoints,
+  getLessonTopology,
+} from "@/lib/simulator/lesson-simulations";
 import { cn } from "@/lib/utils";
 import { LoadError, ViewSkeleton } from "@/components/views/shared";
 
@@ -72,6 +81,9 @@ export function LessonView({ moduleId }: { moduleId: string }) {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Module id whose simulation has finished (never leaks across lessons).
+  const [finishedSimFor, setFinishedSimFor] = useState<string | null>(null);
+  const [marking, startMarking] = useTransition();
 
   const retry = useCallback(() => setReloadKey((k) => k + 1), []);
 
@@ -134,6 +146,45 @@ export function LessonView({ moduleId }: { moduleId: string }) {
     why: module.why_we_need_it,
     how: module.how_it_works,
   };
+
+  const simulation = getLessonTopology(moduleId);
+  const simEndpoints = simulation ? derivePingEndpoints(simulation) : null;
+  const simFinished = finishedSimFor === moduleId;
+
+  function markLessonComplete() {
+    startMarking(async () => {
+      try {
+        await saveModuleProgress(moduleId, true);
+        setProgress((prevRows) => {
+          const existing = prevRows.find((p) => p.module_id === moduleId);
+          if (existing) {
+            return prevRows.map((p) =>
+              p.module_id === moduleId
+                ? {
+                    ...p,
+                    is_completed: true,
+                    last_visited: new Date().toISOString(),
+                  }
+                : p
+            );
+          }
+          return [
+            ...prevRows,
+            {
+              user_id: "",
+              module_id: moduleId,
+              is_completed: true,
+              last_visited: new Date().toISOString(),
+            },
+          ];
+        });
+      } catch (e) {
+        toast.error(
+          e instanceof Error ? e.message : "Could not save your progress."
+        );
+      }
+    });
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
@@ -208,10 +259,47 @@ export function LessonView({ moduleId }: { moduleId: string }) {
                   ))}
                 </div>
 
-                {/* Dedicated large container for the visual/animation (Phase 2) */}
+                {/* Interactive simulator (Phase 2B) — or the placeholder
+                    container for lessons without a mapped simulation yet. */}
                 {step.key === "how" && (
                   <div className="mt-7">
-                    <VisualPlaceholder title={module.title} />
+                    {simulation && simEndpoints ? (
+                      <LessonSimulator
+                        topology={simulation}
+                        sourceId={simEndpoints.sourceId}
+                        destinationId={simEndpoints.destinationId}
+                        onSimulationComplete={() =>
+                          setFinishedSimFor(moduleId)
+                        }
+                      >
+                        {simFinished &&
+                          (completed ? (
+                            <p className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 className="size-4" />
+                              Lesson marked as complete.
+                            </p>
+                          ) : (
+                            <div className="mt-4 flex flex-wrap items-center gap-3">
+                              <Button
+                                onClick={markLessonComplete}
+                                disabled={marking}
+                              >
+                                {marking ? (
+                                  <Loader2 className="size-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="size-4" />
+                                )}
+                                Mark as Complete
+                              </Button>
+                              <p className="text-sm text-muted-foreground">
+                                Great job — save this lesson to your progress.
+                              </p>
+                            </div>
+                          ))}
+                      </LessonSimulator>
+                    ) : (
+                      <VisualPlaceholder title={module.title} />
+                    )}
                   </div>
                 )}
               </CardContent>

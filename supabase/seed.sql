@@ -118,67 +118,69 @@ on conflict (id) do update set
   order_index = excluded.order_index;
 
 -- ---------- Labs ----------
+-- initial_topology_json EXACTLY matches the TypeScript `Topology` type
+-- (src/lib/simulator/types.ts): { devices: Device[], links: Link[] }.
 insert into public.labs (id, module_id, title, initial_topology_json, success_criteria, created_at)
 values
 (
   '00000000-0000-4000-8000-000000000101',
   '00000000-0000-4000-8000-000000000001',
-  'Your First LAN',
+  'Lab 1: First Ping',
   '{
-    "nodes": [
-      { "id": "laptop", "type": "device", "position": { "x": 40, "y": 40 }, "data": { "label": "Laptop", "role": "host" } },
-      { "id": "router", "type": "device", "position": { "x": 320, "y": 40 }, "data": { "label": "Home Router", "role": "router" } },
-      { "id": "printer", "type": "device", "position": { "x": 600, "y": 40 }, "data": { "label": "Printer", "role": "host" } }
+    "devices": [
+      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0a" },
+      { "id": "switch-1", "kind": "switch", "name": "Switch", "mac": "02:00:00:00:00:10" },
+      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.1.20", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0b" }
     ],
-    "edges": [
-      { "id": "e-laptop-router", "source": "laptop", "target": "router", "label": "Wi-Fi" },
-      { "id": "e-printer-router", "source": "printer", "target": "router", "label": "Wi-Fi" }
+    "links": [
+      { "id": "l-a-sw", "source": "pc-a", "target": "switch-1" },
+      { "id": "l-sw-b", "source": "switch-1", "target": "pc-b" }
     ]
   }'::jsonb,
-  'All three devices hold IP addresses, and the laptop can reach the printer across the router.',
+  'Watch the ARP request find PC-B''s address.
+Send the ping and see the reply come all the way back.',
   '2026-12-09 14:20:00+00'
 ),
 (
   '00000000-0000-4000-8000-000000000102',
   '00000000-0000-4000-8000-000000000004',
-  'Two Networks, One Router',
+  'Lab 2: Cross the Router',
   '{
-    "nodes": [
-      { "id": "pc-a", "type": "device", "position": { "x": 20, "y": 20 }, "data": { "label": "PC-A", "role": "host" } },
-      { "id": "pc-b", "type": "device", "position": { "x": 20, "y": 160 }, "data": { "label": "PC-B", "role": "host" } },
-      { "id": "switch", "type": "device", "position": { "x": 240, "y": 90 }, "data": { "label": "Switch", "role": "switch" } },
-      { "id": "router", "type": "device", "position": { "x": 460, "y": 90 }, "data": { "label": "Router", "role": "router" } },
-      { "id": "server", "type": "device", "position": { "x": 680, "y": 90 }, "data": { "label": "Web Server", "role": "server" } }
+    "devices": [
+      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "defaultGateway": "192.168.1.1", "mac": "02:00:00:00:00:0a" },
+      { "id": "switch-1", "kind": "switch", "name": "Switch 1", "mac": "02:00:00:00:00:10" },
+      { "id": "router-1", "kind": "router", "name": "Router 1", "ip": "192.168.1.1", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:01" },
+      { "id": "router-2", "kind": "router", "name": "Router 2", "ip": "192.168.2.1", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:02" },
+      { "id": "switch-2", "kind": "switch", "name": "Switch 2", "mac": "02:00:00:00:00:20" },
+      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.2.20", "subnetMask": "255.255.255.0", "defaultGateway": "192.168.2.1", "mac": "02:00:00:00:00:0b" }
     ],
-    "edges": [
-      { "id": "e-pca-switch", "source": "pc-a", "target": "switch" },
-      { "id": "e-pcb-switch", "source": "pc-b", "target": "switch" },
-      { "id": "e-switch-router", "source": "switch", "target": "router", "label": "Gateway" },
-      { "id": "e-router-server", "source": "router", "target": "server" }
+    "links": [
+      { "id": "l1", "source": "pc-a", "target": "switch-1" },
+      { "id": "l2", "source": "switch-1", "target": "router-1" },
+      { "id": "l3", "source": "router-1", "target": "router-2" },
+      { "id": "l4", "source": "router-2", "target": "switch-2" },
+      { "id": "l5", "source": "switch-2", "target": "pc-b" }
     ]
   }'::jsonb,
-  'PC-A and PC-B talk through the switch, and both reach the web server through the router''s gateway address.',
+  'Count how many times the MAC addresses change at the routers.
+Notice the IP addresses never change.',
   '2026-12-09 14:21:00+00'
 ),
 (
   '00000000-0000-4000-8000-000000000103',
-  '00000000-0000-4000-8000-000000000006',
-  'Fix the DNS Outage',
+  '00000000-0000-4000-8000-000000000003',
+  'Lab 3: Find the Broken Cable',
   '{
-    "nodes": [
-      { "id": "workstation", "type": "device", "position": { "x": 40, "y": 90 }, "data": { "label": "Workstation", "role": "host" } },
-      { "id": "dns", "type": "device", "position": { "x": 340, "y": 20 }, "data": { "label": "DNS Server", "role": "dns" } },
-      { "id": "web", "type": "device", "position": { "x": 340, "y": 170 }, "data": { "label": "Web Server", "role": "server" } },
-      { "id": "router", "type": "device", "position": { "x": 640, "y": 90 }, "data": { "label": "Router", "role": "router" } }
+    "devices": [
+      { "id": "pc-a", "kind": "pc", "name": "PC-A", "ip": "192.168.1.10", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0a" },
+      { "id": "switch-1", "kind": "switch", "name": "Switch", "mac": "02:00:00:00:00:10" },
+      { "id": "pc-b", "kind": "pc", "name": "PC-B", "ip": "192.168.1.20", "subnetMask": "255.255.255.0", "mac": "02:00:00:00:00:0b" }
     ],
-    "edges": [
-      { "id": "e-ws-dns", "source": "workstation", "target": "dns", "label": "lookup" },
-      { "id": "e-ws-web", "source": "workstation", "target": "web", "label": "HTTP" },
-      { "id": "e-dns-router", "source": "dns", "target": "router" },
-      { "id": "e-web-router", "source": "web", "target": "router" }
+    "links": [
+      { "id": "l-a-sw", "source": "pc-a", "target": "switch-1" }
     ]
   }'::jsonb,
-  'The workstation resolves example.com through the DNS server and loads the page from the web server.',
+  'Understand why the packet dropped',
   '2026-12-09 14:22:00+00'
 )
 on conflict (id) do update set

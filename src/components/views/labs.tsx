@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Activity,
   ArrowRight,
   CheckCircle2,
   FlaskConical,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { fetchLabs, fetchModules, fetchMyProgress } from "@/lib/api";
+import { SimulatorLab } from "@/components/simulator/SimulatorLab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,8 +23,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  derivePingEndpoints,
+  isTopology,
+} from "@/lib/simulator/lesson-simulations";
 import { DIFFICULTY_LABEL, type Lab, type Module } from "@/lib/types";
 import { LoadError, ViewSkeleton } from "@/components/views/shared";
+
+/** Success criteria render as one checklist row per line. */
+function criteriaItems(text: string): string[] {
+  return text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
 
 export function LabsView() {
   const [labs, setLabs] = useState<Lab[] | null>(null);
@@ -68,20 +82,20 @@ export function LabsView() {
   const moduleById = new Map(modules.map((m) => [m.id, m]));
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             Interactive Labs
           </h1>
-          <p className="mt-1.5 text-muted-foreground">
-            Visual network topologies you can break, inspect, and fix. Each lab
-            unlocks the theory behind it.
+          <p className="mt-1.5 max-w-2xl text-muted-foreground">
+            Play each network step by step, read the plain-English narration,
+            and tick off the success criteria when the concept clicks.
           </p>
         </div>
         <Badge variant="info">
-          <MousePointerClick className="size-3.5" />
-          Simulator ships in Phase 2
+          <Activity className="size-3.5" />
+          {labs.length} {labs.length === 1 ? "live simulation" : "live simulations"}
         </Badge>
       </div>
 
@@ -102,65 +116,113 @@ export function LabsView() {
           </CardContent>
         </Card>
       ) : (
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 space-y-8">
           {labs.map((lab) => {
-            const labModule = lab.modules ?? moduleById.get(lab.module_id) ?? null;
-            const nodeCount = lab.initial_topology_json?.nodes?.length ?? 0;
-            const edgeCount = lab.initial_topology_json?.edges?.length ?? 0;
+            const labModule =
+              lab.modules ?? moduleById.get(lab.module_id) ?? null;
+            const topology = isTopology(lab.initial_topology_json)
+              ? lab.initial_topology_json
+              : null;
+            const endpoints = topology
+              ? derivePingEndpoints(topology)
+              : null;
+            const criteria = criteriaItems(lab.success_criteria);
 
             return (
-              <Card
+              <div
                 key={lab.id}
-                className="flex flex-col transition-all hover:-translate-y-0.5 hover:shadow-md"
+                className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]"
               >
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
-                      <FlaskConical className="size-4.5" />
-                    </span>
+                {/* The simulation itself */}
+                <div className="min-w-0">
+                  {topology && endpoints ? (
+                    <SimulatorLab
+                      topology={topology}
+                      sourceId={endpoints.sourceId}
+                      destinationId={endpoints.destinationId}
+                    />
+                  ) : (
+                    <Card className="h-full">
+                      <CardContent className="flex h-full flex-col items-center justify-center gap-2 py-12 text-center">
+                        <MousePointerClick className="size-8 text-muted-foreground" />
+                        <p className="font-medium">
+                          Topology not ready yet
+                        </p>
+                        <p className="max-w-sm text-sm text-muted-foreground">
+                          This lab&apos;s saved topology is in an older
+                          format — it will play here as soon as it is
+                          updated.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+
+                {/* Lab brief: title + success checklist */}
+                <Card className="h-fit">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                        <FlaskConical className="size-4.5" />
+                      </span>
+                      {labModule && (
+                        <Badge variant="secondary">
+                          Module {labModule.order_index}
+                        </Badge>
+                      )}
+                    </div>
+                    <CardTitle className="text-base">{lab.title}</CardTitle>
                     {labModule && (
-                      <Badge variant="secondary">
-                        Module {labModule.order_index}
+                      <CardDescription>
+                        {labModule.title} ·{" "}
+                        {DIFFICULTY_LABEL[labModule.difficulty_level]}
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent className="flex-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Success criteria
+                    </p>
+                    <ul className="mt-2 space-y-2">
+                      {criteria.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-start gap-2 text-sm leading-snug"
+                        >
+                          <CheckCircle2
+                            className="mt-0.5 size-4 shrink-0 text-emerald-500"
+                            aria-hidden
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {topology && (
+                      <div className="mt-4 flex gap-4 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <GitBranch className="size-3.5" />
+                          {topology.devices.length} devices ·{" "}
+                          {topology.links.length} links
+                        </span>
+                      </div>
+                    )}
+                  </CardContent>
+                  <CardFooter className="gap-2 pt-0">
+                    <Button size="sm" asChild>
+                      <Link href={`/dashboard/learn/${lab.module_id}`}>
+                        Open lab lesson
+                        <ArrowRight />
+                      </Link>
+                    </Button>
+                    {completedIds.has(lab.module_id) && (
+                      <Badge variant="success">
+                        <CheckCircle2 className="size-3" />
+                        Lesson done
                       </Badge>
                     )}
-                  </div>
-                  <CardTitle className="text-base">{lab.title}</CardTitle>
-                  {labModule && (
-                    <CardDescription>
-                      {labModule.title} ·{" "}
-                      {DIFFICULTY_LABEL[labModule.difficulty_level]}
-                    </CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="flex-1">
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      Success criteria:{" "}
-                    </span>
-                    {lab.success_criteria}
-                  </p>
-                  <div className="mt-4 flex gap-4 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5">
-                      <GitBranch className="size-3.5" />
-                      {nodeCount} devices · {edgeCount} links
-                    </span>
-                  </div>
-                </CardContent>
-                <CardFooter className="gap-2 pt-0">
-                  <Button size="sm" asChild>
-                    <Link href={`/dashboard/learn/${lab.module_id}`}>
-                      Open lab lesson
-                      <ArrowRight />
-                    </Link>
-                  </Button>
-                  {completedIds.has(lab.module_id) && (
-                    <Badge variant="success">
-                      <CheckCircle2 className="size-3" />
-                      Lesson done
-                    </Badge>
-                  )}
-                </CardFooter>
-              </Card>
+                  </CardFooter>
+                </Card>
+              </div>
             );
           })}
         </div>
