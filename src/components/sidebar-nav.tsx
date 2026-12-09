@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   BookOpen,
   FlaskConical,
   Library,
@@ -25,6 +26,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/dashboard/curriculum",
     icon: BookOpen,
     description: "Your guided learning path",
+  },
+  {
+    label: "Simulator",
+    href: "/dashboard/simulator",
+    icon: Activity,
+    description: "Watch packets travel hop by hop",
   },
   {
     label: "Interactive Labs",
