@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { NetworkCanvas } from "@/components/simulator/NetworkCanvas";
 import { NarrationBar } from "@/components/simulator/NarrationBar";
@@ -17,6 +18,8 @@ export interface SimulatorLabProps {
   topology: Topology;
   sourceId: string;
   destinationId: string;
+  /** Fires once each time the ping finishes (final step = ICMP reply). */
+  onSimulationComplete?: () => void;
 }
 
 /**
@@ -28,6 +31,7 @@ export function SimulatorLab({
   topology,
   sourceId,
   destinationId,
+  onSimulationComplete,
 }: SimulatorLabProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -40,6 +44,25 @@ export function SimulatorLab({
   const totalSteps = steps.length;
   const currentIndex = Math.min(stepIndex, totalSteps - 1);
   const current = steps[currentIndex];
+
+  // Celebrate — once per finished run — when the ping makes it home.
+  const finishedRunRef = useRef<typeof steps | null>(null);
+
+  useEffect(() => {
+    if (currentIndex < totalSteps - 1) {
+      finishedRunRef.current = null;
+      return;
+    }
+    const last = steps[totalSteps - 1];
+    if (finishedRunRef.current === steps || last?.kind !== "icmp-reply") {
+      return;
+    }
+    finishedRunRef.current = steps;
+    toast.success("Simulation Complete!", {
+      description: "The ping reached its destination and came all the way back.",
+    });
+    onSimulationComplete?.();
+  }, [currentIndex, totalSteps, steps, onSimulationComplete]);
 
   const frame = useMemo(
     () =>
