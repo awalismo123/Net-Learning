@@ -181,7 +181,54 @@ Notice the IP addresses never change.',
     ]
   }'::jsonb,
   'Understand why the packet dropped',
-  '2026-12-09 14:22:00+00'
+  '2026-12-09 14:22:00+00',
+  ('00000000-0000-4000-8000-000000000104', '00000000-0000-4000-8000-000000000003',
+   'Free Build Sandbox',
+   '{
+    "devices": [
+        {
+            "id": "pc-a",
+            "kind": "pc",
+            "name": "PC-A",
+            "mac": "02:00:00:00:00:0a",
+            "ip": "192.168.1.10",
+            "subnetMask": "255.255.255.0",
+            "defaultGateway": "192.168.1.1"
+        },
+        {
+            "id": "pc-b",
+            "kind": "pc",
+            "name": "PC-B",
+            "mac": "02:00:00:00:00:0b",
+            "ip": "192.168.1.20",
+            "subnetMask": "255.255.255.0",
+            "defaultGateway": "192.168.1.1"
+        },
+        {
+            "id": "sw1",
+            "kind": "switch",
+            "name": "Switch 1",
+            "mac": "02:00:00:00:00:cc"
+        }
+    ],
+    "links": [
+        {
+            "id": "l-a",
+            "source": "pc-a",
+            "target": "sw1"
+        },
+        {
+            "id": "l-b",
+            "source": "sw1",
+            "target": "pc-b"
+        }
+    ]
+}'::jsonb,
+   'Add at least 2 devices to the canvas.
+Connect them with a cable by dragging between handles.
+Open a device and set its IP address.
+Send a ping from one PC to another and read the narration.',
+   '2026-12-09 14:22:00+00'
 )
 on conflict (id) do update set
   module_id = excluded.module_id,
