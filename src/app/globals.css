@@ -277,3 +277,52 @@
 .react-flow__handle.nl-node-handle:hover {
   background: var(--primary);
 }
+
+/* ---- Phase 3A: interactive sandbox ---- */
+
+/* Wide invisible hit area so cables are easy to click and select */
+.nl-edge-hit {
+  stroke: transparent;
+  stroke-width: 18px;
+  fill: none;
+}
+/* Selected cable (about to be deleted with Delete/Backspace) */
+.nl-edge-selected {
+  stroke: var(--destructive) !important;
+  stroke-width: 4px;
+}
+
+/* Device toolbox panel */
+.nl-toolbox {
+  backdrop-filter: blur(6px);
+}
+.nl-tool-item {
+  cursor: grab;
+  user-select: none;
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+.nl-tool-item:hover {
+  border-color: var(--primary);
+  background: color-mix(in oklch, var(--primary) 6%, var(--background));
+}
+.nl-tool-item:active {
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
+/* Empty-canvas hint in the sandbox */
+.nl-canvas-hint {
+  animation: nl-hint-pulse 2.4s ease-in-out infinite;
+}
+@keyframes nl-hint-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}

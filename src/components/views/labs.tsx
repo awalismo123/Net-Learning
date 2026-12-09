@@ -38,6 +38,12 @@ function criteriaItems(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * The "Free Build Sandbox" lab is the one lab where the canvas is fully
+ * editable (Phase 3A): drag devices, connect cables, configure IPs.
+ */
+const SANDBOX_LAB_ID = "00000000-0000-4000-8000-000000000104";
+
 export function LabsView() {
   const [labs, setLabs] = useState<Lab[] | null>(null);
   const [modules, setModules] = useState<Module[]>([]);
@@ -135,11 +141,12 @@ export function LabsView() {
               >
                 {/* The simulation itself */}
                 <div className="min-w-0">
-                  {topology && endpoints ? (
+                  {topology ? (
                     <SimulatorLab
                       topology={topology}
-                      sourceId={endpoints.sourceId}
-                      destinationId={endpoints.destinationId}
+                      sourceId={endpoints?.sourceId ?? ""}
+                      destinationId={endpoints?.destinationId ?? ""}
+                      editable={lab.id === SANDBOX_LAB_ID}
                     />
                   ) : (
                     <Card className="h-full">

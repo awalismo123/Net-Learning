@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { Monitor, Router as RouterIcon, Waypoints } from "lucide-react";
+import { Monitor, Router as RouterIcon, Trash2, Waypoints } from "lucide-react";
 
 import type { Device } from "@/lib/simulator/types";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,9 @@ export type NodeHighlight = "send" | "recv" | "drop" | null;
 export type DeviceNodeData = {
   device: Device;
   highlight: NodeHighlight;
+  /** Sandbox mode: handles connect + the node shows a delete button when selected. */
+  editable?: boolean;
+  onRequestDelete?: (deviceId: string) => void;
 };
 
 export type DeviceNodeType = Node<DeviceNodeData, "device">;
@@ -43,21 +46,42 @@ const KIND_STYLE: Record<
 /**
  * Custom React Flow node: one card per device showing its name, IP and
  * MAC address, with a glow ring while it is sending / receiving / dropping.
+ * In sandbox mode a selected node shows its delete button.
  */
-export function DeviceNode({ data }: NodeProps<DeviceNodeType>) {
-  const { device, highlight } = data;
+export function DeviceNode({
+  data,
+  selected,
+}: NodeProps<DeviceNodeType>) {
+  const { device, highlight, editable, onRequestDelete } = data;
   const style = KIND_STYLE[device.kind];
   const Icon = style.icon;
 
   return (
     <div
       className={cn(
-        "w-[210px] rounded-xl border bg-card p-3.5 shadow-sm transition-all duration-300",
+        "relative w-[210px] rounded-xl border bg-card p-3.5 shadow-sm transition-all duration-300",
         highlight === "send" && "nl-node-send",
         highlight === "recv" && "nl-node-recv",
-        highlight === "drop" && "nl-node-drop"
+        highlight === "drop" && "nl-node-drop",
+        selected && editable && "border-primary ring-2 ring-primary/30"
       )}
     >
+      {editable && selected && (
+        <button
+          type="button"
+          aria-label={`Delete ${device.name}`}
+          title="Delete device"
+          className="absolute -right-2.5 -top-2.5 z-10 flex size-7 items-center justify-center rounded-full border border-destructive/40 bg-destructive text-destructive-foreground shadow-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestDelete?.(device.id);
+          }}
+        >
+          <Trash2 className="size-3.5" aria-hidden />
+        </button>
+      )}
+
       <div className="flex items-center gap-2.5">
         <span
           className={cn(
@@ -93,13 +117,13 @@ export function DeviceNode({ data }: NodeProps<DeviceNodeType>) {
       <Handle
         type="target"
         position={Position.Left}
-        isConnectable={false}
+        isConnectable={!!editable}
         className="nl-node-handle"
       />
       <Handle
         type="source"
         position={Position.Right}
-        isConnectable={false}
+        isConnectable={!!editable}
         className="nl-node-handle"
       />
     </div>

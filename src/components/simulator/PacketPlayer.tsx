@@ -19,12 +19,21 @@ export interface PacketPlayerProps {
   onStepBack: () => void;
   onReset: () => void;
   onSpeedChange: (speed: number) => void;
+  /** Sandbox mode: show the From / To ping selectors. */
+  editable?: boolean;
+  /** PCs available to ping from/to (sandbox). */
+  pcs?: { id: string; name: string }[];
+  sourceId?: string;
+  destinationId?: string;
+  onSourceChange?: (id: string) => void;
+  onDestinationChange?: (id: string) => void;
 }
 
 /**
  * Playback transport: Send Ping / Pause, Step Forward, Step Back, Reset,
  * and a 0.5x / 1x / 2x speed selector. Fully keyboard operable —
- * Arrow Left / Right also step through the simulation.
+ * Arrow Left / Right also step through the simulation. In the sandbox it
+ * also shows the From / To dropdowns that pick which PCs ping each other.
  */
 export function PacketPlayer({
   stepIndex,
@@ -36,6 +45,12 @@ export function PacketPlayer({
   onStepBack,
   onReset,
   onSpeedChange,
+  editable = false,
+  pcs = [],
+  sourceId,
+  destinationId,
+  onSourceChange,
+  onDestinationChange,
 }: PacketPlayerProps) {
   const atStart = stepIndex <= 0;
   const atEnd = stepIndex >= totalSteps - 1;
@@ -56,11 +71,65 @@ export function PacketPlayer({
     }
   };
 
+  const selectClass =
+    "h-9 max-w-[160px] rounded-lg border bg-background px-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
     <div
       className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-sm"
       onKeyDown={handleKeyDown}
     >
+      {editable && (
+        <div
+          role="group"
+          aria-label="Ping from and to"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <div className="flex items-center gap-1.5">
+            <label
+              htmlFor="ping-from"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              From:
+            </label>
+            <select
+              id="ping-from"
+              className={selectClass}
+              value={sourceId ?? ""}
+              onChange={(e) => onSourceChange?.(e.target.value)}
+            >
+              {pcs.length === 0 && <option value="">No computers yet</option>}
+              {pcs.map((pc) => (
+                <option key={pc.id} value={pc.id}>
+                  {pc.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label
+              htmlFor="ping-to"
+              className="text-xs font-semibold text-muted-foreground"
+            >
+              To:
+            </label>
+            <select
+              id="ping-to"
+              className={selectClass}
+              value={destinationId ?? ""}
+              onChange={(e) => onDestinationChange?.(e.target.value)}
+            >
+              {pcs.length === 0 && <option value="">No computers yet</option>}
+              {pcs.map((pc) => (
+                <option key={pc.id} value={pc.id}>
+                  {pc.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
       <div
         role="group"
         aria-label="Playback controls"

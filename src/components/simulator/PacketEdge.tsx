@@ -1,6 +1,7 @@
 "use client";
 
 import { getBezierPath, type Edge, type EdgeProps } from "@xyflow/react";
+import { cn } from "@/lib/utils";
 
 export type PacketEdgeData = {
   active: boolean;
@@ -15,6 +16,8 @@ export type PacketEdgeType = Edge<PacketEdgeData, "packet">;
  * A cable between two devices. While the current simulation step uses this
  * cable it glows, and a glowing packet dot travels along it — in the right
  * direction (reverse steps animate against the stored edge direction).
+ * Sandbox mode adds a wide invisible hit area so cables are easy to click,
+ * and a red selected style for deletion.
  */
 export function PacketEdge({
   id,
@@ -25,6 +28,7 @@ export function PacketEdge({
   targetY,
   targetPosition,
   data,
+  selected,
 }: EdgeProps<PacketEdgeType>) {
   const [path] = getBezierPath({
     sourceX,
@@ -43,11 +47,17 @@ export function PacketEdge({
 
   return (
     <>
+      {/* Wide invisible hit target — makes cables clickable/selectable */}
+      <path d={path} fill="none" className="nl-edge-hit" />
       <path
         id={id}
         d={path}
         fill="none"
-        className={active ? "nl-edge-active" : "nl-edge"}
+        className={cn(
+          active && "nl-edge-active",
+          !active && "nl-edge",
+          selected && "nl-edge-selected"
+        )}
       />
       {active && (
         <>

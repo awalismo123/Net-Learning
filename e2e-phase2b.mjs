@@ -6,7 +6,7 @@
 //   3. node e2e-phase2b.mjs
 //
 // The sandbox blocks supabase.co, so every Supabase request is answered
-// with canned data that mirrors the real seed (6 modules, 3 labs).
+// with canned data that mirrors the real seed (6 modules, 4 labs).
 import { mkdirSync } from "node:fs";
 import { inflate, setupLambdaEnvironment } from "@sparticuz/chromium";
 import chromium from "@sparticuz/chromium";
@@ -152,6 +152,25 @@ const LABS = [
       links: [{ id: "l-a-sw", source: "pc-a", target: "switch-1" }],
     },
     success_criteria: "Understand why the packet dropped",
+    created_at: "2026-12-09T14:22:00+00:00",
+    modules: { id: "00000000-0000-4000-8000-000000000003", title: "Packets: How Data Travels", order_index: 3, difficulty_level: "beginner" },
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000104",
+    module_id: "00000000-0000-4000-8000-000000000003",
+    title: "Free Build Sandbox",
+    initial_topology_json: {
+      devices: [
+        { id: "pc-a", kind: "pc", name: "PC-A", ip: "192.168.1.10", subnetMask: "255.255.255.0", mac: "02:00:00:00:00:0a" },
+        { id: "pc-b", kind: "pc", name: "PC-B", ip: "192.168.1.20", subnetMask: "255.255.255.0", mac: "02:00:00:00:00:0b" },
+        { id: "sw1", kind: "switch", name: "Switch 1", mac: "02:00:00:00:00:cc" },
+      ],
+      links: [
+        { id: "l-a", source: "pc-a", target: "sw1" },
+        { id: "l-b", source: "sw1", target: "pc-b" },
+      ],
+    },
+    success_criteria: "Add at least 2 devices to the canvas.\nConnect them with a cable by dragging between handles.\nOpen a device and set its IP address.\nSend a ping from one PC to another and read the narration.",
     created_at: "2026-12-09T14:22:00+00:00",
     modules: { id: "00000000-0000-4000-8000-000000000003", title: "Packets: How Data Travels", order_index: 3, difficulty_level: "beginner" },
   },
@@ -368,14 +387,14 @@ try {
   // ============ TEST C: labs page reads JSON from Supabase ============
   await page.goto(`${BASE}/dashboard/labs`, { waitUntil: "networkidle2" });
   await page.waitForFunction(
-    () => document.querySelectorAll('section[aria-label="Network simulation"]').length === 3,
+    () => document.querySelectorAll('section[aria-label="Network simulation"]').length === 4,
     { timeout: 15000 }
   );
   body = await page.evaluate(() => document.body.innerText);
   const labSections = await page.$$(
     'section[aria-label="Network simulation"]'
   );
-  check("labs page renders 3 simulations", labSections.length === 3, String(labSections.length));
+  check("labs page renders 4 simulations", labSections.length === 4, String(labSections.length));
   check("lab 1 title shown", body.includes("Lab 1: First Ping"));
   check("lab 2 title shown", body.includes("Lab 2: Cross the Router"));
   check("lab 3 title shown", body.includes("Lab 3: Find the Broken Cable"));
@@ -387,7 +406,7 @@ try {
     "checklist shows lab 3 criteria",
     body.includes("Understand why the packet dropped")
   );
-  check("header badge counts live simulations", includesCI(body, "3 live simulations"));
+  check("header badge counts live simulations", includesCI(body, "4 live simulations"));
 
   // Lab 3 = broken cable → single drop step, no celebration toast
   const lab3 = labSections[2];
